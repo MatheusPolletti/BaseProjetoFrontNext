@@ -1,14 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
-
-export default async function middleware(req: NextRequest) {
-    const session = await getSession();
-    if (!session || !session.user)
-        return NextResponse.redirect(new URL("/auth/signin", req.nextUrl));
-
-    NextResponse.next();
-};
+import { withAuth } from "next-auth/middleware";
 
 export const config = {
-    matcher: ["/profile", "/dashboard"],
+    matcher: [
+        "/profile",
+        "/dashboard",
+        "/",
+    ],
 };
+
+export default withAuth({
+    pages: {
+        signIn: "/auth/signin",
+    },
+});

@@ -1,18 +1,15 @@
 import z from "zod";
 
-export type FormState = {
-    error?: {
-        name?: string[];
-        email?: string[];
-        password?: string[];
-    };
-    message?: string;
-} | undefined;
-
 export const SignupFormSchema = z.object({
     name: z.string()
         .min(2, {
             message: "O nome precisa ter pelo menos 2 caracteres",
+        })
+        .max(100, {
+            message: "O nome não pode ter mais qu 100 caracteres",
+        })
+        .regex(/^[^0-9]+$/, {
+            message: "O nome não pode conter números."
         })
         .trim(),
     email: z.email({
@@ -44,9 +41,3 @@ export const LoginFormSchema = z.object({
             message: "A senha não pode ser vazia."
         }),
 });
-
-export enum Role {
-    ADMIN = "ADMIN",
-    EDITOR = "EDITOR",
-    USER = "USER",
-};

@@ -1,120 +1,122 @@
-"use server"
-
-import { redirect } from "next/navigation";
+import { ErrorType } from "@/types/error-type";
+import { LoginFormSchema, SignupFormSchema } from "@/types/form-schema";
+import axios from "axios";
+import { signIn } from "next-auth/react";
+import z from "zod";
 import { BACKEND_URL } from "./constants";
-import { FormState, LoginFormSchema, SignupFormSchema } from "./type";
-import { z } from "zod";
-import { createSession, updateTokens } from "./session";
 
-export async function signUp(state: FormState, formData: FormData): Promise<FormState> {
-    const validationFields = SignupFormSchema.safeParse({
-        name: formData.get("name"),
-        email: formData.get("email"),
-        password: formData.get("password")
-    });
-
-    if (!validationFields.success) {
-        return {
-            error: validationFields.error.flatten().fieldErrors,
-        };
-    };
-
-    const response = await fetch(`${BACKEND_URL}/auth/signup`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(validationFields.data),
-    });
-    if (response.ok) {
-        redirect("/auth/singin");
-    }
-    else {
-        return {
-            message: response.status === 409 ? "O usuário já existe" : response.statusText
-        };
-    };
-};
-
-export async function signIn(state: FormState, formData: FormData): Promise<FormState> {
-    const validatedFields = LoginFormSchema.safeParse({
-        email: formData.get("email"),
-        password: formData.get("password")
-    })
-
-    if (!validatedFields.success) {
-        const tree = z.treeifyError(validatedFields.error);
-        const fieldErrors = {
-            email: tree.properties?.email?.errors || [],
-            password: tree.properties?.password?.errors || []
-        };
-        return {
-            error: fieldErrors
-        };
-    };
-
-    const response = await fetch(`${BACKEND_URL}/auth/signin`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(validatedFields.data)
-    });
-
-    if (response.ok) {
-        const result = await response.json();
-        // Criar a sessão para o usuário autenticado
-        console.log(result)
-        await createSession({
-            user: {
-                id: result.id,
-                name: result.name,
-                role: result.role
-            },
-            accessToken: result.accessToken,
-            refreshToken: result.refreshToken,
-        });
-
-        redirect("/");
-    }
-    else {
-        return {
-            message: response.status === 401 ? "Credenciais inválidas." : response.statusText,
-        };
-    };
-};
-
-export const refreshToken = async (oldRefreshToken: string) => {
+export async function singIn(email: string | null, password: string | null) {
     try {
-        const response = await fetch(`${BACKEND_URL}/auth/refresh`, {
-            method: "POST",
-            headers: {
-                "Content-type": "application/json",
-            },
-            body: JSON.stringify({
-                refresh: oldRefreshToken
-            }),
+        const error: ErrorType = { status: false };
+
+        const validatedFields = LoginFormSchema.safeParse({
+            email: email,
+            password: password,
         });
-        if (!response.ok) {
-            throw new Error("Erro ao atualizar o token." + response.statusText);
-        };
-        const { accessToken, refreshToken } = await response.json();
 
-        const updateRes = await fetch("http://localhost:3000/api/auth/update", {
-            method: "POST",
-            body: JSON.stringify({
-                accessToken,
-                refreshToken,
-            }),
+        if (!validatedFields.success) {
+            const tree = z.treeifyError(validatedFields.error);
+
+            if (tree.properties?.email?.errors) {
+                error.email = tree.properties?.email?.errors;
+            };
+            if (tree.properties?.password?.errors) {
+                error.password = tree.properties?.password?.errors;
+            };
+
+            if (!error.email && !error.password) {
+                error.status = false;
+                error.error = "Erro de validação desconhecido.";
+            };
+
+            return error;
         }
-        );
-        if (!updateRes.ok)
-            throw new Error("Erro ao atualizar os tokens");
 
-        return accessToken;
+        const result = await signIn("credentials", {
+            email,
+            password,
+            redirect: false,
+        });
+
+        if (result?.ok) {
+            error.status = true;
+        }
+        else {
+            error.status = false;
+            error.error = "Erro ao logar.";
+        };
+
+        return error;
     }
     catch (error) {
-        console.log("Refresh token falhou", error);
-        return null;
+        return { status: false, error: "Erro desconhecido ao logar." };
+    };
+};
+
+export async function signUp(name: string | null, email: string | null, password: string | null) {
+    try {
+        const error: ErrorType = { status: false };
+
+        const validatedFields = SignupFormSchema.safeParse({
+            name: name,
+            email: email,
+            password: password,
+        });
+
+        if (!validatedFields.success) {
+            const tree = z.treeifyError(validatedFields.error);
+
+            if (tree.properties?.name?.errors) {
+                error.name = tree.properties?.name?.errors;
+            };
+            if (tree.properties?.email?.errors) {
+                error.email = tree.properties?.email?.errors;
+            };
+            if (tree.properties?.password?.errors) {
+                error.password = tree.properties?.password?.errors;
+            };
+
+            if (!error.name && !error.email && !error.password) {
+                error.status = false;
+                error.error = "Erro de validação desconhecido.";
+            };
+
+            return error;
+        };
+
+        const userCreated = await axios.post(`${BACKEND_URL}/auth/signup`, {
+            name: name,
+            email: email,
+            password: password,
+        },
+            {
+                headers: {
+                    "Content-Type": "application/json",
+                },
+            });
+
+        if (userCreated.status === 201 && userCreated.statusText === "Created") {
+            const result = await signIn("credentials", {
+                email,
+                password,
+                redirect: false,
+            });
+
+            if (result?.ok) {
+                error.status = true;
+            }
+            else {
+                error.status = false;
+                error.error = "Erro ao logar.";
+            };
+
+            return error;
+        }
+        else {
+            return { status: false, error: "Erro ao cadastrar usuário." };
+        };
+    }
+    catch (error) {
+        return { status: false, error: "Erro desconhecido ao logar." };
     };
 };

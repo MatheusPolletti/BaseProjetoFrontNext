@@ -1,17 +1,17 @@
-import { getSession } from '@/lib/session';
-import { Role } from '@/lib/type';
-import { redirect } from 'next/navigation';
+import { authOptions } from '@/lib/authOptions';
+import { Role } from '@/types/role';
+import { getServerSession } from 'next-auth';
 import React from 'react';
 
 const DashBoard = async () => {
-    const session = await getSession();
-    if (!session || !session.user)
-        redirect("/auth/singin");
-    if (session.user.role !== Role.ADMIN)
-        redirect("/");
-    
+    const session = await getServerSession(authOptions);
+
+    if (session?.user.role !== Role.ADMIN) {
+        return ("Página disponível apenas para administradores.");
+    };
+
     return (
-        <div>page</div>
+        <div>Você é adm</div>
     );
 };
 

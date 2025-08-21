@@ -5,12 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useFormStatus } from 'react-dom';
 import { Loader } from 'lucide-react';
 
-const SubmitButton = ({ children }: PropsWithChildren) => {
-    const { pending } = useFormStatus();
+const SubmitButton = ({ children, isPending }: PropsWithChildren<{ isPending: boolean }>) => { 
 
     return (
-        <Button type='submit' aria-disabled={pending} variant={'padraoAzul'}>
-            {pending ? <Loader className='animate-spin' /> : children}
+        <Button type='submit' aria-disabled={isPending} variant={'padraoAzul'}>
+            {isPending ? <Loader className='animate-spin' /> : children}
         </Button>
     );
 };
