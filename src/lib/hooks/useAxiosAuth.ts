@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { axiosAuth } from "../axios";
 import useRefreshToken from "./useRefreshToken";
 
-const useAxiosAuth = async () => {
+const useAxiosAuth = () => {
     const session = useSession();
     const refreshToken = useRefreshToken();
 

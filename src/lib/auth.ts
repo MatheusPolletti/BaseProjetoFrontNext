@@ -102,7 +102,7 @@ export async function signUp(name: string | null, email: string | null, password
                 redirect: false,
             });
 
-            if (result?.ok) {
+            if (result?.status) {
                 error.status = true;
             }
             else {

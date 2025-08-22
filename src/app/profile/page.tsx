@@ -3,6 +3,7 @@
 import useAxiosAuth from '@/lib/hooks/useAxiosAuth';
 import React, { useEffect, useState } from 'react';
 import LoadingCircleSpinner from '@/components/ui/loadingCircleSpinner';
+import { AxiosError } from 'axios';
 
 const ProfilePage = () => {
   const axiosAuth = useAxiosAuth();
@@ -12,10 +13,18 @@ const ProfilePage = () => {
   const fetchRequest = async () => {
     try {
       const response = await (await axiosAuth).get("/auth/protected");
-      setData(response)
+      setData(response.data)
     }
     catch (error) {
-      setData("Erro ao carregar as inormações");
+      if (error && (error as AxiosError).isAxiosError) {
+        const axiosError = error as AxiosError;
+        if (axiosError.response?.status === 403) {
+          setData("Você não tem acesso a esses dados.");
+        }
+        else {
+          setData("Erro ao carregar as inormações");
+        };
+      };
     }
     finally {
       setLoading(false);
